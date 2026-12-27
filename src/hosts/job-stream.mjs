@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { open } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
-import { getDriver } from '../runtime/drivers/index.mjs';
+import { getHarness } from '../runtime/harnesses/index.mjs';
 import { readFlowGraph } from '../runtime/flow/board-graph.mjs';
 import { readObservation } from '../runtime/jobs/diagnostics.mjs';
 import { readTextRetry } from '../runtime/jobs/state-lock.mjs';
@@ -20,7 +20,7 @@ import { boardSpecMeta } from './sidebar/board-spec.mjs';
 import { trajectoryHeaders } from './sidebar/global-index.mjs';
 import { cancelBoardJob } from './sidebar/state.mjs';
 
-export { listActiveTargetIds as listHostTargets } from '../runtime/drivers/index.mjs';
+export { listActiveTargetIds as listHostTargets } from '../runtime/harnesses/index.mjs';
 export { callerSessionFor } from './sidebar/board-spec.mjs';
 
 export function lookupHostJob(id, cwd) {
@@ -112,7 +112,7 @@ function toolOutput(item, { command }) {
 }
 
 function toolRecorder(jobId, events) {
-  // Some drivers only send a completion. Synthesize its start and coalesce repeated updates.
+  // Some adapters only send a completion. Synthesize its start and coalesce repeated updates.
   const calls = new Map();
   return (item) => {
     let call = calls.get(item.key);
@@ -138,7 +138,7 @@ function toolRecorder(jobId, events) {
 // late attachment to a large job does not buffer the whole transcript or block the host.
 function workerStream(job) {
   const events = [];
-  const session = getDriver(job.target).createStreamSession({
+  const session = getHarness(job.target).createStreamSession({
     onActivity: toolRecorder(job.id, events),
   });
   const parser = createParser((event) => session.acceptEvent(event), session.warn);

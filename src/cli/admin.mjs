@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { checkAllInstalledContracts } from '../runtime/drivers/contract-check.mjs';
-import { getDriver, listActiveTargetIds } from '../runtime/drivers/index.mjs';
+import { checkAllInstalledContracts } from '../runtime/targets/contract-check.mjs';
+import { getHarness, listActiveTargetIds } from '../runtime/harnesses/index.mjs';
 import { runInstall } from '../hosts/install/installer.mjs';
 import { excerpt } from '../runtime/observation.mjs';
 import { buildSpawnCommand, discoverAllTargets } from '../runtime/targets/registry.mjs';
@@ -31,11 +31,11 @@ import {
 } from './update-check.mjs';
 
 function pingTarget(targetId, binary, config) {
-  const driver = getDriver(targetId);
-  const resolvedCfg = driver.resolveConfig({ kind: 'ask', config });
+  const adapter = getHarness(targetId);
+  const resolvedCfg = adapter.resolveConfig({ kind: 'ask', config });
   const workspace = repoRoot();
   const permissions = resolveEffectivePermissions(config, targetId);
-  const inv = driver.buildInvocation({
+  const inv = adapter.buildInvocation({
     kind: 'ask',
     prompt: 'Reply with the exact word OK and nothing else.',
     model: resolvedCfg.model,
@@ -103,10 +103,10 @@ function pingTarget(targetId, binary, config) {
     child.once('close', (code) => {
       clearTimeout(timer);
       const result = { latency_ms: Date.now() - t0, exit_code: code };
-      // Scrub before a driver can truncate stderr. Keep stdout intact for protocol parsing.
+      // Scrub before an adapter can truncate stderr. Keep stdout intact for protocol parsing.
       const safeStderr = redact(stderr);
       try {
-        const out = driver.parseForegroundOutput({
+        const out = adapter.parseForegroundOutput({
           stdout,
           stderr: safeStderr,
           exitCode: code ?? 1,
@@ -131,7 +131,7 @@ function pingTarget(targetId, binary, config) {
 
 function formatTargetStatusLabel(info) {
   if (!info.installed) return 'NOT FOUND';
-  return info.driverReady ? 'READY' : 'DETECTED (Phase 2)';
+  return info.support === 'best-effort' ? 'READY (best-effort)' : 'READY';
 }
 
 function formatContractLine(c) {

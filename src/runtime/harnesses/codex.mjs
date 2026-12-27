@@ -1,7 +1,7 @@
 import { createActivityTracker, excerpt } from '../observation.mjs';
 import {
   createSessionCapturer,
-  resolveDriverModelAndEffort,
+  resolveHarnessModelAndEffort,
   replayForegroundNdjson,
 } from './shared.mjs';
 import { createStreamOutcome } from './stream-outcome.mjs';
@@ -15,7 +15,7 @@ function cleanCodexStderr(stderr) {
 }
 
 export function resolveCodexModelAndEffort(options = {}) {
-  return resolveDriverModelAndEffort({
+  return resolveHarnessModelAndEffort({
     ...options,
     targetId: 'codex',
     defaultSendModel: 'gpt-6.2-sol',
@@ -97,12 +97,8 @@ function buildRestrictedExecPermFlags(readonly, isResume) {
   return ['-s', readonly ? 'read-only' : 'workspace-write', '-c', 'approval_policy="never"'];
 }
 
-export const codexDriver = {
+export const codexAdapter = {
   id: 'codex',
-  displayName: 'OpenAI Codex CLI',
-  installHint:
-    'Codex CLI was not found. Install `@openai/codex` or Codex.app ' +
-    'and verify with `codex --version`.',
 
   humanResumeCommand(conversationId) {
     return conversationId ? `codex resume ${conversationId}` : null;
@@ -183,7 +179,7 @@ export const codexDriver = {
   parseForegroundOutput(options) {
     return replayForegroundNdjson({
       ...options,
-      driver: codexDriver,
+      adapter: codexAdapter,
       cleanStderr: cleanCodexStderr,
     });
   },

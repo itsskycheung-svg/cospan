@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkTargetCliContract } from '../../src/runtime/drivers/contract-check.mjs';
-import { claudeDriver, resolveClaudeModelAndEffort } from '../../src/runtime/drivers/claude.mjs';
-import { dshDriver, resolveDshModelAndEffort } from '../../src/runtime/drivers/dsh.mjs';
-import { extractDshAgentDefaultModelFromText } from '../../src/runtime/drivers/dsh-protocol.mjs';
-import { listActiveTargetIds } from '../../src/runtime/drivers/index.mjs';
+import { checkTargetCliContract } from '../../src/runtime/targets/contract-check.mjs';
+import { claudeAdapter, resolveClaudeModelAndEffort } from '../../src/runtime/harnesses/claude.mjs';
+import {
+  dshAdapter,
+  extractDshAgentDefaultModelFromText,
+  resolveDshModelAndEffort,
+} from '../../src/runtime/harnesses/dsh.mjs';
+import { listActiveTargetIds } from '../../src/runtime/harnesses/index.mjs';
 import { FAKE_FILES } from '../helpers/paths.mjs';
 import { rmTree } from '../helpers/windows.mjs';
 
@@ -55,7 +58,7 @@ test('claude model/effort resolution and 4-quadrant permission/readonly flags', 
   );
 
   // 1. unrestricted + writable
-  const rwUnres = claudeDriver.buildInvocation({
+  const rwUnres = claudeAdapter.buildInvocation({
     kind: 'send',
     prompt: 'fix auth',
     model: 'sonnet',
@@ -71,7 +74,7 @@ test('claude model/effort resolution and 4-quadrant permission/readonly flags', 
   assert.equal(rwUnres.stdinText, 'fix auth');
 
   // 2. unrestricted + readonly
-  const roUnres = claudeDriver.buildInvocation({
+  const roUnres = claudeAdapter.buildInvocation({
     kind: 'send',
     prompt: 'review auth',
     model: 'sonnet',
@@ -88,7 +91,7 @@ test('claude model/effort resolution and 4-quadrant permission/readonly flags', 
   assert.equal(roUnres.args[roUnres.args.indexOf('--resume') + 1], 'sess-123');
 
   // 3. restricted + writable
-  const rwRes = claudeDriver.buildInvocation({
+  const rwRes = claudeAdapter.buildInvocation({
     kind: 'send',
     prompt: 'apply edit safely',
     model: 'sonnet',
@@ -102,7 +105,7 @@ test('claude model/effort resolution and 4-quadrant permission/readonly flags', 
   assert.equal(rwRes.args[rwRes.args.indexOf('--permission-prompts') + 1], 'none');
 
   // 4. restricted + readonly / ask
-  const askRes = claudeDriver.buildInvocation({
+  const askRes = claudeAdapter.buildInvocation({
     kind: 'ask',
     prompt: 'ping',
     model: 'sonnet',
@@ -118,7 +121,7 @@ test('claude model/effort resolution and 4-quadrant permission/readonly flags', 
 
 test('claude stream session projects tool_use, touched_files, tool_result, and result', () => {
   let seenSession = null;
-  const session = claudeDriver.createStreamSession({
+  const session = claudeAdapter.createStreamSession({
     onConversation: (id) => {
       seenSession = id;
     },
@@ -181,7 +184,7 @@ function dshFixture(t) {
     fs.writeFileSync(path.join(dir, 'cordis.patch.yml'), content);
   }
   function patch(options = {}) {
-    const { args } = dshDriver.buildInvocation({ workspace: home, prompt: 'ping', ...options });
+    const { args } = dshAdapter.buildInvocation({ workspace: home, prompt: 'ping', ...options });
     const index = args.indexOf('--patch');
     if (index < 0) return null;
     const filename = args[index + 1];
@@ -219,7 +222,7 @@ test('dsh model/effort resolution, out-of-tree --patch overlay, and stream proje
   });
 
   // An empty DSH home needs no overlay.
-  const invInherit = dshDriver.buildInvocation({
+  const invInherit = dshAdapter.buildInvocation({
     kind: 'send',
     prompt: 'check tests',
     model: null,
@@ -236,7 +239,7 @@ test('dsh model/effort resolution, out-of-tree --patch overlay, and stream proje
   assert.equal(invInherit.args.at(-1), '-');
 
   // Explicit model/effort generates out-of-tree patch BEFORE --json
-  const invPatched = dshDriver.buildInvocation({
+  const invPatched = dshAdapter.buildInvocation({
     kind: 'send',
     prompt: 'deep fix',
     model: 'deepseek-v4-pro',
@@ -263,7 +266,7 @@ test('dsh model/effort resolution, out-of-tree --patch overlay, and stream proje
 
   // Stream projection
   let seenSession = null;
-  const sess = dshDriver.createStreamSession({ onConversation: (id) => (seenSession = id) });
+  const sess = dshAdapter.createStreamSession({ onConversation: (id) => (seenSession = id) });
   sess.acceptEvent({ type: 'session', sessionId: 'dsh-s9' });
   sess.acceptEvent({ type: 'tool_call', id: 'c1', name: 'write_file', input: { path: 'a.txt' } });
   sess.acceptEvent({ type: 'tool_result', id: 'c1', name: 'write_file', output: 'ok' });
@@ -353,7 +356,7 @@ test('dsh inherits desktop provider and model settings, omitting UI and credenti
     model({ provider: 'other', model: 'chosen' }),
     provider,
   ]);
-  const configured = dshDriver.resolveConfig({
+  const configured = dshAdapter.resolveConfig({
     config: { defaults: { dsh: { model: 'other/configured', effort: 'low' } } },
   });
   assert.deepEqual(patch(configured), [
