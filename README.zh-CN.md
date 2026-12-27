@@ -10,7 +10,7 @@
   <a href="https://claude.com/claude-code"><img src="assets/badges/claude-code-plugin.svg" height="20" alt="Claude Code: plugin"></a> <a href="#安装"><img src="assets/badges/grok-plugin.svg" height="20" alt="Grok Build: plugin"></a>
 </p>
 
-**跨 Coding Agent 的统一后台协作——让 Claude Code、Codex、Antigravity、DeepSeek Harness 和 Grok Build 互相调用。**
+**跨 Coding Agent 的统一后台协作——让 Claude Code、Codex、Antigravity、DeepSeek Harness、Grok Build 和 Kiro CLI 互相调用。**
 零运行时依赖的本地 CLI、原生宿主插件与 stdio MCP Server，既能一句话在后台随手派活，也能把高频配合与无人值守任务沉淀成跨客户端工作流与自动化（[`cospan-flow`](#cospan-flow)）。
 
 [![Cospan 连接 Antigravity、Codex、Claude Code、DeepSeek Harness 与 Grok Build](assets/design.png)](assets/design.svg)
@@ -23,7 +23,7 @@ https://github.com/user-attachments/assets/43384bfd-ca36-4d6b-9074-84ca5257cc20
 
 ## 安装
 
-需要 **Node.js `>= 20.6`** 以及你想调用的命令行工具（`agy`、`claude`、`codex`、`dsh`、`grok` 装了哪几个就能连哪几个）。
+需要 **Node.js `>= 20.6`**，并安装你要使用的[客户端](#支持的工具与模型)的 CLI。
 
 > [!TIP]
 > <img src="assets/icons/cospan-pixel.svg" width="16" height="16" alt=""> **推荐方式：直接让 AI 帮你安装**。把下面这段话发给你正在用的任意 Coding Agent，它会自动识别你的系统与客户端完成安装并做体检：
@@ -102,7 +102,7 @@ omp plugin install cospan
 - **Grok Build (`grok`)**：`grok plugin update cospan`
 - **Oh My Pi（`omp`）**：运行 `omp plugin upgrade cospan`，重启 omp 后执行 `node ~/.omp/plugins/node_modules/cospan/bin/cospan.mjs doctor --check`。使用本地链接时，直接更新源码即可。
 
-Claude Code 和 Codex 会按版本号缓存插件，更新完要重启客户端才能生效。随时可以跑 `node <cospan路径>/bin/cospan.mjs doctor --check`（不消耗任何模型额度）检查五家 CLI（`agy`、`codex`、`claude`、`dsh`、`grok`）路径和参数是否正常；Windows 写法和缓存强制刷新细节见 [docs/INSTALL_FOR_AGENTS.md](docs/INSTALL_FOR_AGENTS.md)。
+Claude Code 和 Codex 会按版本号缓存插件，更新完要重启客户端才能生效。随时可以跑 `node <cospan路径>/bin/cospan.mjs doctor --check`（不消耗任何模型额度）检查已安装 CLI 的路径和参数是否正常；Windows 写法和缓存强制刷新细节见 [docs/INSTALL_FOR_AGENTS.md](docs/INSTALL_FOR_AGENTS.md)。
 
 </details>
 
@@ -120,7 +120,7 @@ Claude Code 和 Codex 会按版本号缓存插件，更新完要重启客户端�
 
 ### 统一任务侧边栏（`agy` 和 `dsh`）
 
-装在 **Antigravity (`agy`)** 或 **DeepSeek Harness (`dsh`)** 里时，还会多出一个统一的 Cospan 侧边栏——用极简的 **`本会话 | 全部`** 双 Tab 视角（跨仓库追踪本会话任务、置顶单根/多根工作区、按仓库懒加载折叠历史并自动归并 Git worktree）总览五家后台进度，支持 `Auto`～`150%` 字号缩放，点进 `cospan-flow` 查看阶段拓扑与 `refine` 迭代轮次、看问答详情并按需清理历史记录（[安装方式 ↑](#安装)）：
+装在 **Antigravity (`agy`)** 或 **DeepSeek Harness (`dsh`)** 里时，还会多出一个统一的 Cospan 侧边栏——用极简的 **`本会话 | 全部`** 双 Tab 视角（跨仓库追踪本会话任务、置顶单根/多根工作区、按仓库懒加载折叠历史并自动归并 Git worktree）总览各客户端的后台进度，支持 `Auto`～`150%` 字号缩放，点进 `cospan-flow` 查看阶段拓扑与 `refine` 迭代轮次、看问答详情并按需清理历史记录（[安装方式 ↑](#安装)）：
 
 <p align="center">
   <img src="assets/sidebar-extension.png" width="780" alt="Antigravity (agy) 与 DeepSeek Harness (dsh) 中的 Cospan 统一侧边栏面板截图：左侧为五家任务的统一列表，右侧为 cospan-flow 实时阶段拓扑与 refine 轮次详情页">
@@ -245,9 +245,15 @@ export default async ({ prompt: taskPrompt }) => {
 
 _无论采用独立技能还是共享 `delegate` 技能，CLI `--to`、MCP `to` 与 `cospan/flow` 的 `agent(...)` 均接受全部已注册的目标 ID。_
 
-### 支持策略与问题反馈
+### 扩展客户端（`delegate`）
 
-五个核心客户端（`agy`、`codex`、`claude`、`dsh`、`grok`）各有独立技能，维护者会主动检查兼容性。只有安装包包含扩展客户端时，才会出现共享的 `delegate` 技能。它列出可选客户端，按需加载所选客户端的使用说明。
+**已支持** · [Kiro CLI](skills/delegate/references/kiro.md)（`kiro`）
+
+上表中的核心客户端各有独立技能，维护者会定期检查兼容性。[扩展客户端](skills/delegate/SKILL.md)共用一个 `delegate` 技能。在请求中指明客户端，Agent 就会按需读取它的安装、模型、权限和续聊说明。
+
+例如，在 Codex 中输入 `$cospan:delegate 用 Kiro 审查我的改动`。在 Antigravity 中，把前缀换成 `/cospan-delegate` 即可。
+
+如果在运行 `cospan install` 后才安装目标 CLI，请重新执行原来的安装命令并重启宿主，刷新技能列表。
 
 维护者会根据用户反馈尽力跟进扩展客户端的兼容问题。遇到问题请[提交 Issue](https://github.com/keli-wen/cospan/issues/new?template=bug_report.yml)，附上操作系统、宿主、目标 CLI 版本、`cospan doctor --check` 显示的可执行文件来源和最小复现步骤。提交前请先隐去私人路径和密钥。接入新客户端请参考[贡献指南](CONTRIBUTING.md#adding-a-new-target-harness)。
 

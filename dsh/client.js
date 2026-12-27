@@ -3945,6 +3945,15 @@ ol.cospan-md-list {
             '<rect x="8" y="14" width="6" height="1"/><rect x="3" y="15" width="2" height="1"/>' +
             '<rect x="8" y="15" width="4" height="1"/><rect x="3" y="16" width="1" height="1"/>' +
             '</g></svg>',
+          kiro:
+            '<svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" ' +
+            'aria-hidden="true">' +
+            '<path fill="#804CDB" d="M3 0h10v1h2v2h1v10h-1v2h-2v1H3v-1H1v-2H0V3h1V1h2Z"/>' +
+            '<path fill="#7445C5" d="M0 6h16v7h-1v2h-2v1H3v-1H1v-2H0Z"/>' +
+            '<path fill="#653FAB" d="M0 11h16v2h-1v2h-2v1H3v-1H1v-2H0Z"/>' +
+            '<path fill="#FFF" d="M7 2h3v1h2v2h1v5h-1v2h-1v1h-1v1H8v-1H7v1H5v-3H3V9h1V5h1V3h2Z"/>' +
+            '<path fill="#10091B" d="M8 5h1v2H8zM10 5h1v2h-1z"/>' +
+            '</svg>',
           flow:
             '<svg width="16" height="16" viewBox="0 0 20 20" shape-rendering="crispEdges" ' +
             'aria-hidden="true">' +
@@ -3978,8 +3987,9 @@ ol.cospan-md-list {
 
         // Pixel art only answers "who": rendered at its native grid, 1 art pixel = 1 CSS pixel.
         function pixelIconMarkup(target) {
-          const raw =
-            target === 'cospan' ? PIXEL_COSPAN_SVG : TARGET_PIXEL_SVGS[target] || TARGET_PIXEL_SVGS.agy;
+          const raw = Object.hasOwn(TARGET_PIXEL_SVGS, target)
+            ? TARGET_PIXEL_SVGS[target]
+            : PIXEL_COSPAN_SVG;
           const vb = /viewBox="0 0 (\d+) (\d+)"/u.exec(raw);
           if (!vb) return raw;
           return raw.replace(/width="[\d.]+" height="[\d.]+"/u, `width="${vb[1]}" height="${vb[2]}"`);
@@ -4338,8 +4348,7 @@ ol.cospan-md-list {
             emptySessionTitle: '当前会话暂无委派任务',
 
             emptyWorkspaceTitle: '暂无委派任务',
-            emptyWorkspaceSub:
-              '通过 cospan 向 agy / codex / claude / dsh / grok 派发任务或运行 flow 工作流时，会实时显示在这里。',
+            emptyWorkspaceSub: '通过 cospan 派发的任务和运行的工作流会实时显示在这里。',
             waitingSessionTitle: '等待打开会话',
             showAllRepos: '查看全部仓库',
             kindLabels: { all: '全部', flow: '流程', job: '任务' },
@@ -4426,9 +4435,7 @@ ol.cospan-md-list {
             emptySessionTitle: 'No tasks in this session',
 
             emptyWorkspaceTitle: 'No delegated tasks yet',
-            emptyWorkspaceSub:
-              'Tasks dispatched via cospan to agy, codex, claude, dsh, grok, or ' +
-              'flow workflows appear here.',
+            emptyWorkspaceSub: 'Tasks and workflows you run through cospan appear here.',
             waitingSessionTitle: 'Waiting for active session',
             showAllRepos: 'Show all repos',
             kindLabels: { all: 'All', flow: 'Flows', job: 'Jobs' },
@@ -5108,9 +5115,9 @@ ol.cospan-md-list {
             const qualify = cwd && (cwd !== primary || state.pinned.length !== 1);
             if (canInsert()) {
               const where = qualify ? ` in workspace ${JSON.stringify(cwd)}` : '';
-              return trace
-                ? `/cospan-flow Inspect trace for ${job.id}${where} `
-                : `/cospan-${job.target || 'agy'} Continue task ${job.id}${where}: `;
+              if (trace) return `/cospan-flow Inspect trace for ${job.id}${where} `;
+              const skill = job.shared_skill ? `delegate ${job.target}` : job.target || 'agy';
+              return `/cospan-${skill} Continue task ${job.id}${where}: `;
             }
             const windows = /^(?:[a-z]:[\\/]|\\\\|\/\/)/iu.test(cwd || state.workspace);
             // PowerShell recognizes typographic apostrophes as string delimiters too.
@@ -6879,7 +6886,7 @@ ol.cospan-md-list {
               if (this.capGridSig !== nextCapGridSig) {
                 this.capGridSig = nextCapGridSig;
                 this.capGrid.textContent = '';
-                const caps = ['agy', 'codex', 'claude', 'dsh', 'grok', 'flow'];
+                const caps = ['agy', 'codex', 'claude', 'dsh', 'grok', 'delegate', 'flow'];
                 for (const id of caps) {
                   const cmd = `/cospan-${id}`;
                   const copyKey = `cap:${id}`;
